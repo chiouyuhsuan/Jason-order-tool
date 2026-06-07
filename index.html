@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>叫貨翻譯器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif; background: #f5f5f3; color: #1a1a1a; min-height: 100vh; padding: 24px 16px; }
+  h1 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: #666; margin-bottom: 20px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 860px; margin: 0 auto; }
+  @media (max-width: 600px) { .two-col { grid-template-columns: 1fr; } }
+  .header { max-width: 860px; margin: 0 auto 16px; }
+  .panel { background: #fff; border: 1px solid #e5e5e3; border-radius: 12px; padding: 18px; }
+  .panel-label { font-size: 11px; font-weight: 600; color: #888; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  textarea { width: 100%; min-height: 200px; resize: vertical; font-size: 14px; line-height: 1.65; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-family: inherit; background: #fafafa; color: #1a1a1a; }
+  textarea:focus { outline: none; border-color: #999; background: #fff; }
+  textarea::placeholder { color: #bbb; }
+  .btn-row { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button.primary { background: #1a1a1a; color: #fff; border: none; border-radius: 8px; padding: 9px 20px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; }
+  button.primary:hover { background: #333; }
+  button.secondary { background: transparent; color: #666; border: 1px solid #ddd; border-radius: 8px; padding: 9px 16px; font-size: 13px; cursor: pointer; font-family: inherit; }
+  button.secondary:hover { background: #f5f5f3; }
+  button.example { font-size: 11px; color: #888; border: 1px solid #e5e5e3; border-radius: 6px; padding: 3px 10px; cursor: pointer; background: transparent; font-family: inherit; margin-left: auto; }
+  button.example:hover { background: #f5f5f3; }
+  .output-area { min-height: 200px; }
+  .item-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f0f0ee; }
+  .item-row:last-child { border-bottom: none; }
+  .item-main { flex: 1; min-width: 0; }
+  .item-code { font-size: 15px; font-weight: 600; }
+  .item-qty { font-size: 13px; color: #666; font-weight: 400; margin-left: 4px; }
+  .item-cat { font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #f0f0ee; color: #888; margin-left: 6px; }
+  .item-note { font-size: 11px; color: #f59e0b; font-style: italic; margin-top: 2px; }
+  .stock-badge { font-size: 11px; padding: 3px 8px; border-radius: 6px; white-space: nowrap; font-weight: 500; flex-shrink: 0; margin-top: 2px; }
+  .s-ok  { background: #dcfce7; color: #166534; }
+  .s-low { background: #fef9c3; color: #854d0e; }
+  .s-out { background: #fee2e2; color: #991b1b; }
+  .s-na  { background: #f0f0ee; color: #aaa; }
+  .customer-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #f0f0ee; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: #dbeafe; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #1d4ed8; flex-shrink: 0; }
+  .customer-name { font-weight: 600; font-size: 14px; }
+  .logistics-box { margin-top: 10px; padding: 8px 12px; background: #f5f5f3; border-radius: 8px; font-size: 13px; color: #555; }
+  .warn-box { margin-top: 8px; padding: 8px 12px; background: #fef9c3; border-radius: 8px; font-size: 12px; color: #92400e; }
+  .empty-hint { color: #ccc; font-size: 14px; padding: 4rem 0; text-align: center; }
+  .error-msg { color: #dc2626; font-size: 13px; margin-top: 6px; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px solid #f0f0ee; }
+  .legend-item { display: flex; align-items: center; gap: 4px; font-size: 11px; color: #888; }
+  .copy-result { display: none; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📦 叫貨翻譯器</h1>
+  <p class="subtitle">貼上客戶 LINE 訊息，自動轉換為正式料號與庫存狀態</p>
+</div>
+
+<div class="two-col">
+  <div class="panel">
+    <div class="panel-label">
+      💬 客戶 LINE 訊息
+      <button class="example" onclick="fillExample()">填入範例</button>
+    </div>
+    <textarea id="input" placeholder="貼上客戶 LINE 訊息，例如：
+
+新訂單（羅先生）
+007-7N X25  起X2  矽X2
+客戶自取
+
+SPC地板 007-5 *2 盒
+同色矽利康*1支
+起布條*1支 (請幫切一半)
+計程車下午過去載貨"></textarea>
+    <div class="btn-row">
+      <button class="primary" onclick="parseOrder()">🪄 解析訂單</button>
+      <button class="secondary" onclick="clearAll()">清除</button>
+    </div>
+    <div id="errorMsg" class="error-msg"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-label">📋 正式料號 + 庫存</div>
+    <div class="output-area" id="output">
+      <div class="empty-hint">解析後結果顯示於此</div>
+    </div>
+    <div class="copy-result" id="copyRow">
+      <button class="primary" onclick="copyResult()">📄 複製清單</button>
+    </div>
+    <div class="legend" id="legend" style="display:none;">
+      <div class="legend-item"><span class="stock-badge s-ok">足夠</span></div>
+      <div class="legend-item"><span class="stock-badge s-low">偏低</span></div>
+      <div class="legend-item"><span class="stock-badge s-out">缺貨</span></div>
+      <div class="legend-item"><span class="stock-badge s-na">—</span> 配件不追蹤 &nbsp;<span class="stock-badge s-na">表上無此料號</span> 庫存表未收錄</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const COLOR_MAP = {
+  "007-1N":"8814","007-3N":"8812","007-4N":"8894","007-5N":"2204",
+  "007-6N":"8898","007-7N":"2209","007-8N":"8813","007-9N":"8892","007-0N":"8890",
+  "007-1":"8814","007-2":"8814","007-3":"8812","007-4":"8894",
+  "007-5":"2204","007-6":"8898","007-7":"2209","007-8":"8813"
+};
+const NORMALIZE_007 = {
+  "007-1":"007-1N","007-2":"007-1N","007-3":"007-3N","007-4":"007-4N",
+  "007-5":"007-5N","007-6":"007-6N","007-7":"007-7N","007-8":"007-8N"
+};
+
+// TG/SG 系列：輸入料號本身即為色號，矽利康/起步條直接對應同編號
+const TG_CODES = [
+  "TG8812","TG8814","TG8894","TG8898","TG8813","TG8890","TG8811",
+  "TG2204","TG2209","TG2212","TG2213","TG2206","TG2215",
+  "TG1315","TG1316","TG1317","TG1318","TG1319","TG1310",
+  "SG8892","SG8896","NTG8890"
+];
+
+const STOCK = {
+  // SPC 地板
+  "007-1N":324,"007-3N":84,"007-4N":110,"007-5N":418,"007-6N":233,
+  "007-7N":136,"007-8N":266,"007-9N":173,"007-0N":348,
+  // TG / SG 大金鋼系列
+  "TG8812":-227,"TG8814":230,"TG8894":210,"TG8898":29,"TG8813":134,
+  "TG8890":135,"TG8811":1,"SG8892":61,"SG8896":191,
+  "TG2204":0,"TG2209":0,
+  "TG1315":178,"TG1317":96,"TG1318":169,"TG1319":-40,"TG1310":121,
+  "SG清水模":229,"SG灰銀狐":59,"SG皇山石":166,"SG彩狐":68,"SG水磨石":21,
+  "NTG8890":135,
+  // 熱壓美耐皿板
+  "暖白6分板":595,"暖白(單)6分板":222,"暖白2分板":241,"暖白(單)2分板":287,
+  "導管白6分板":159,"導管白(單)6分板":28,"導管白2分板":330,"導管白(單)2分板":55,
+  "素面奶茶6分板":406,"素面奶茶(單)6分板":135,"素面奶茶2分板":29,"素面奶茶(單)2分板":91,
+  "水染白橡6分板":19,"水染白橡2分板":282,"水洗灰橡6分板":150,"水洗灰橡(單)6分板":118,
+  "水洗灰橡2分板":533,"新栓木6分板":286,"新栓木2分板":452,
+  "水洗紅橡6分板":166,"水洗紅橡2分板":349,"冰島白橡(大浮雕)6分板":86,
+  "浮雕馬沙檜木6分板":-200,"浮雕馬沙檜木2分板":105,
+  "浮雕凡爾賽6分板":126,"浮雕凡爾賽2分板":89,
+  "胡桃6分板":68,"胡桃2分板":244,"黑桃6分板":112,"黑桃2分板":234,
+  "摩卡橡木6分板":114,"摩卡橡木(單)6分板":137,"摩卡橡木2分板":396,"摩卡橡木(單)2分板":120,
+  // WPC 發泡板
+  "WPC北美原橡6分板":68,"WPC北美原橡2分板":34,"WPC冰島白橡6分板":46,
+  "WPC水洗灰橡6分板":75,"WPC水洗灰橡2分板":55,"WPC栓木6分板":43,"WPC栓木2分板":52,
+  "WPC黑桃6分板":67,"WPC黑桃2分板":81,"6分硬殼發泡板":86,"發泡基板2分板":89,
+  // 格柵 / 洞洞板
+  "格柵-暖白":215,"格柵-奶茶":183,"格柵-栓木":115,"格柵-黑桃":2,"格柵-新黑桃":199,
+  "洞洞板-黑桃":4,"洞洞板-水染白橡":31,"洞洞板-水洗紅橡":47,
+  "洞洞板-水洗灰橡":26,"洞洞板-新栓木":15,"洞洞板-摩卡橡木":28,
+  "洞洞板-暖白":23,"洞洞板-奶茶":5,
+  // 門片
+  "門片-奶茶":-15,"門框-奶茶":-13,"門片-水洗灰橡":-18,"門框-水洗灰橡":-19,
+  "門片-栓木":-67,"門框-栓木":-67,"門片-黑桃":-2,"門框-黑桃":10,
+  "門片-冰島白橡":-6,"門框-冰島白橡":-8,
+  // 塑木地板
+  "塑木地板-棕紅":114,"塑木地板-深咖啡":42
+};
+
+let lastResult = null;
+
+function fillExample() {
+  document.getElementById('input').value =
+`新訂單（羅先生）
+007-7N X25  起X2  矽X2
+客戶自取`;
+}
+
+function clearAll() {
+  document.getElementById('input').value = '';
+  document.getElementById('output').innerHTML = '<div class="empty-hint">解析後結果顯示於此</div>';
+  document.getElementById('copyRow').style.display = 'none';
+  document.getElementById('legend').style.display = 'none';
+  document.getElementById('errorMsg').textContent = '';
+  lastResult = null;
+}
+
+function parseQtyFromTokens(tokens, idx) {
+  const t = tokens[idx] || '';
+  const m = t.match(/[xX×*＊Ｘ]\s*(\d+)|(\d+)\s*[xX×*＊Ｘ]/);
+  if (m) return parseInt(m[1]||m[2]);
+  if (tokens[idx+1]) {
+    const m2 = tokens[idx+1].match(/^(\d+)$/);
+    if (m2) return parseInt(m2[1]);
+  }
+  return 1;
+}
+
+function parseOrder() {
+  const text = document.getElementById('input').value.trim();
+  if (!text) { document.getElementById('errorMsg').textContent = '請先貼上客戶訊息'; return; }
+  document.getElementById('errorMsg').textContent = '';
+
+  const items = [], warnings = [];
+  let floorCode = null, floorColor = null;
+
+  const customerM = text.match(/[（(]([^）)]{1,10})[）)]/);
+  const customer = customerM ? customerM[1] : '';
+
+  const logistics = (() => {
+    for (const line of text.split('\n')) {
+      if (/自取|計程車|宅配|送貨|配送|取貨/.test(line)) return line.trim();
+    }
+    return '';
+  })();
+
+  // 從任意字串抓數量（緊接在關鍵字前後的數字）
+  function extractQty(str, fallback) {
+    const m = str.match(/[xX×*＊Ｘ]\s*(\d+)|(\d+)\s*[xX×*＊Ｘ]|[*＊]\s*(\d+)/);
+    return m ? parseInt(m[1]||m[2]||m[3]) : (fallback || 1);
+  }
+
+  for (const rawLine of text.split('\n')) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    // 1a. 抓 TG/SG 系列（料號本身即色號）
+    const mTG = line.match(/\b((?:TG|SG|NTG)\w+)\b/i);
+    if (mTG) {
+      const rawCode = mTG[1].toUpperCase().replace(/^NTG/, 'NTG');
+      const matched = TG_CODES.find(c => c.toUpperCase() === rawCode);
+      if (matched) {
+        floorCode = matched;
+        floorColor = matched.match(/(\d{4})/)?.[1] || matched;
+        const qty = extractQty(line, 1);
+        if (!items.find(it => it.code === matched)) {
+          items.push({ code:matched, qty, unit:'盒', note:'', stockKey:matched, cat:'TG/SG系列' });
+        }
+      }
+    }
+
+    // 1b. 抓 007 系列（允許緊接數量如 007-7NX25）
+    const m007 = line.match(/007-([0-9])(N)?/i);
+    if (m007) {
+      let code = '007-' + m007[1].toUpperCase() + 'N';
+      if (NORMALIZE_007['007-'+m007[1].toUpperCase()]) code = NORMALIZE_007['007-'+m007[1].toUpperCase()];
+      floorCode = code;
+      floorColor = COLOR_MAP[code] || null;
+      const qty = extractQty(line, 1);
+      if (!items.find(it => it.code === code)) {
+        items.push({ code, qty, unit:'盒', note:'', stockKey:code, cat:'SPC地板' });
+      }
+    }
+
+    // 2. 矽利康（floorColor 已由 TG 或 007 系列設定）
+    if (/矽|silicone|玻璃膠/.test(line)) {
+      if (!floorColor) { warnings.push('找不到對應色號，請確認地板型號'); }
+      else {
+        const qty = extractQty(line, 1);
+        // TG 系列色號直接用（如 8894），007 系列色號也是數字
+        const colorNum = String(floorColor).match(/(\d{4})/)?.[1] || floorColor;
+        const code = `新${colorNum}矽利康`;
+        if (!items.find(it => it.code === code)) {
+          items.push({ code, qty, unit:'支', note:'', stockKey:null, cat:'配件' });
+        }
+      }
+    }
+
+    // 3. 起步條（抓「起」「趨」「起布」「起步」，容錯錯字）
+    if (/起布|起步|趨X|起X|起\s*[xX×*＊Ｘ\d]|^起$/.test(line) || /\s起\s/.test(line) || /起[X×xＸ*＊\d]/.test(line)) {
+      if (floorColor && !items.find(it => it.code.includes('起步條'))) {
+        const qty = extractQty(line, 1);
+        const note = /切一半|切半/.test(line) ? '請切一半' : '';
+        const colorNum = String(floorColor).match(/(\d{4})/)?.[1] || floorColor;
+        items.push({ code:`${colorNum}起步條`, qty, unit:'支', note, stockKey:null, cat:'配件' });
+      }
+    }
+
+    // 4. 收邊條
+    if (/收邊/.test(line)) {
+      if (floorColor && !items.find(it => it.code.includes('收邊條'))) {
+        const qty = extractQty(line, 1);
+        const colorNum = String(floorColor).match(/(\d{4})/)?.[1] || floorColor;
+        items.push({ code:`${colorNum}收邊條`, qty, unit:'支', note:'', stockKey:null, cat:'配件' });
+      }
+    }
+
+    // 5. 其他品項（熱壓美耐皿、WPC、格柵等）
+    if (!m007 && !/矽|起布|起步|趨|收邊|玻璃膠/.test(line)) {
+      const matched = fuzzyMatch(line);
+      if (matched && !items.find(it => it.code === matched)) {
+        const qty = extractQty(line, 1);
+        items.push({ code:matched, qty, unit:getUnit(matched), note:'', stockKey:matched, cat:getCat(matched) });
+      }
+    }
+  }
+
+  if (!items.length) {
+    document.getElementById('errorMsg').textContent = '無法識別任何品項，請確認格式';
+    return;
+  }
+  lastResult = { customer, items, logistics, warnings };
+  renderResult(lastResult);
+}
+
+function fuzzyMatch(line) {
+  const l = line.replace(/\s/g,'').replace(/[（(][^）)]*[）)]/g,'');
+  for (const key of Object.keys(STOCK)) {
+    const k = key.replace(/\s/g,'');
+    if (k.length < 4) continue;
+    if (l.includes(k)) return key;
+  }
+  return null;
+}
+
+function getCat(key) {
+  if (/^007/.test(key)) return 'SPC地板';
+  if (/^(TG|SG|NTG)/.test(key)) return 'TG/SG系列';
+  if (/^WPC/.test(key)) return 'WPC發泡板';
+  if (/格柵|洞洞/.test(key)) return '格柵/洞洞板';
+  if (/門片|門框/.test(key)) return '門片';
+  if (/塑木/.test(key)) return '塑木地板';
+  return '熱壓美耐皿';
+}
+
+function getUnit(key) {
+  if (/板|地板/.test(key)) return '片';
+  if (/格柵|洞洞|門片|門框/.test(key)) return '片';
+  return '件';
+}
+
+function stockBadge(key, qty) {
+  if (!key) return '<span class="stock-badge s-na">—</span>';
+  const s = STOCK[key];
+  if (s === undefined) return '<span class="stock-badge s-na">表上無此料號</span>';
+  if (s <= 0) return `<span class="stock-badge s-out">缺貨 (${s})</span>`;
+  if (s < qty * 2) return `<span class="stock-badge s-low">偏低 (${s})</span>`;
+  return `<span class="stock-badge s-ok">足夠 (${s})</span>`;
+}
+
+function renderResult(data) {
+  const out = document.getElementById('output');
+  let html = '';
+  if (data.customer) {
+    html += `<div class="customer-row">
+      <div class="avatar">${data.customer.charAt(0)}</div>
+      <span class="customer-name">${data.customer}</span>
+    </div>`;
+  }
+  for (const item of data.items) {
+    html += `<div class="item-row">
+      <div class="item-main">
+        <span class="item-code">${item.code}</span>
+        <span class="item-qty">×${item.qty} ${item.unit}</span>
+        <span class="item-cat">${item.cat}</span>
+        ${item.note ? `<div class="item-note">⚠️ ${item.note}</div>` : ''}
+      </div>
+      ${stockBadge(item.stockKey, item.qty)}
+    </div>`;
+  }
+  if (data.logistics) {
+    html += `<div class="logistics-box">🚗 ${data.logistics}</div>`;
+  }
+  if (data.warnings && data.warnings.length) {
+    html += `<div class="warn-box">⚠️ ${data.warnings.join('；')}</div>`;
+  }
+  out.innerHTML = html;
+  document.getElementById('copyRow').style.display = 'block';
+  document.getElementById('legend').style.display = 'flex';
+}
+
+function copyResult() {
+  if (!lastResult) return;
+  let text = lastResult.customer ? `客戶：${lastResult.customer}\n` : '';
+  for (const item of lastResult.items) {
+    text += `${item.code} *${item.qty}${item.note ? ' ('+item.note+')' : ''}\n`;
+  }
+  if (lastResult.logistics) text += `\n備註：${lastResult.logistics}`;
+  navigator.clipboard.writeText(text.trim()).then(() => {
+    const btn = document.querySelector('#copyRow button');
+    const orig = btn.textContent;
+    btn.textContent = '✅ 已複製';
+    setTimeout(() => { btn.textContent = orig; }, 1500);
+  });
+}
+</script>
+</body>
+</html>
